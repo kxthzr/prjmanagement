@@ -34,7 +34,7 @@ export async function aiSearch(query, scope = 'all') {
   const catalog = recs.length <= 300 ? recs.map((r) => r.leaf) : rank(recs, query, 150).map((h) => h.leaf);
   if (!catalog.length) return { hits: [], answer: '', unavailable: false };
   const r = await askAI(query.trim(), catalog);
-  logEvent('search', { user: who(), term: query.trim(), scope, ai: true, results: r ? r.ids.length : 0, outcome: r ? (r.ids.length ? 'success' : 'no_result') : 'error' });
-  if (!r) return { hits: [], answer: '', unavailable: true };
+  logEvent('search', { user: who(), term: query.trim(), scope, ai: true, results: r?.ids ? r.ids.length : 0, outcome: r?.ids ? (r.ids.length ? 'success' : 'no_result') : 'error' });
+  if (!r || r.notConfigured) return { hits: [], answer: '', unavailable: r?.notConfigured ? 'not_configured' : 'unreachable' };
   return { hits: r.ids.map((id) => ({ leaf: LEAVES[id], score: 1 })), answer: r.answer, unavailable: false };
 }

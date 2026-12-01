@@ -6,7 +6,7 @@ Turns the "MPS Parsed Content" export into bubble files for the dashboard.
 
 Keeps ONLY: forms/files (md_drive, md_pdf, md_office) and calendars (md_calendar).
 Skips: directory, images, web pages/announcements, newsletters, teacher Google Sites, external sites.
-Writes: js/data/bubbles/{elementary-schools,middle-schools,high-schools,district-forms-files}.js and index.js.
+Writes: js/data/bubbles/generated/*.js and index.js (topic bubbles, Schools, Calendars).
 Re-run any time the export changes; it overwrites those files only.
 """
 import sys, re, json, glob, os, hashlib, math, csv, collections
@@ -19,8 +19,6 @@ OUT = os.path.join(SITE, 'js/data/bubbles')
 FILE_DIRS = ['md_drive', 'md_pdf', 'md_office']
 SKIP_PARTS = {'gsites', 'smore', 'destiny', 'boardrecordings', 'yap', 'one-to-one', 'safari', 'schoolsearch', 'webforms', 'www'}
 OK_HOSTS = ('mpsomaha.org', 'drive.google.com', 'docs.google.com', 'sites.google.com', 'forms.gle', 'calendar.google.com')
-ORIGINAL_ORDER = ['human-resources', 'calendars-hours', 'activities-athletics', 'professional-development', 'technology', 'board-policies', 'student-services', 'staff-resources']
-GENERATED = ['elementary-schools', 'middle-schools', 'high-schools', 'district-forms-files']
 
 STOP = set('''about above after again also because before being below between both can could does doing done each from further have having here
 into just more most much only other over same should some such than that their them then there these they this those through under until very
@@ -73,9 +71,9 @@ docs = []        # file docs
 cals = []        # calendar docs
 for part_dir in sorted(glob.glob(os.path.join(SRC, 'contexts', '*'))):
     part = os.path.basename(part_dir)
-    if part in SKIP_PARTS:
+    if part in SKIP_PARTS - {'www'}:
         continue
-    for sub in FILE_DIRS:
+    for sub in (FILE_DIRS if part != 'www' else []):
         for p in sorted(glob.glob(os.path.join(part_dir, sub, '*.md'))):
             meta, body = read(p)
             url = meta.get('url', '')
@@ -125,40 +123,86 @@ def chunk(title, leaves, size=40):
     leaves = sorted(leaves, key=lambda x: x['t'].lower())
     if len(leaves) <= size + 10: return leaves
     def ch(x):
+        if title.startswith('Series'):
+            m = re.match(r'[\d.,]+', x['t'].strip()); return m.group(0).strip('.,')[:6] if m else '#'
         m = re.search(r'[A-Za-z0-9]', x['t']); return (m.group(0).upper() if m and m.group(0).isalpha() else '#') if m else '#'
     return [{'t': f'{title} ({ch(c[0])} to {ch(c[-1])})' if ch(c[0]) != ch(c[-1]) else f'{title} ({ch(c[0])})', 'c': c}
             for c in (leaves[i:i + size] for i in range(0, len(leaves), size))]
 
-# ---- schools -----------------------------------------------------------------------------------
-levels = {'elementary': [], 'middle': [], 'high': []}
-for part in sorted({d['part'] for d in docs} | {c['part'] for c in cals}):
-    name = school_name(part)
-    kids = []
-    seen_c = set()
-    for c in cals:
-        if c['part'] == part and c['url'] not in seen_c:
-            seen_c.add(c['url'])
-            kids.append({'t': c['title'] if len(seen_c) > 1 or 'Calendar' in c['title'] else 'School Events Calendar',
-                         'u': c['url'], 'k': cal_keywords(c) + f' {name.lower()}', 'id': leaf_id(part, c['url'], 'calendar'), 'leaf': 1})
-    mine = [leaf(part, d, name.lower()) for d in docs if d['part'] == part]
-    if mine:
-        kids.append({'t': 'Forms & files', 'c': chunk('Files', mine, 40)} if len(mine) > 12 else None)
-        if kids[-1] is None: kids.pop(); kids.extend(sorted(mine, key=lambda x: x['t'].lower()))
-    if kids: levels[level(name)].append({'t': name, 'c': kids})
-
-# ---- district (www) -----------------------------------------------------------------------------
-CATS = [('Budget & Finance', r'budget|financ|audit|levy|bond|expenditure|purchas|mileage|reimburs|tax|invoice|w-?9'),
-        ('Human Resources & Benefits', r'benefit|salary|compens|leave|fmla|insurance|retire|payroll|evaluat|substitute|employ|hr |staff|teacher|401|403|stipend'),
-        ('Board & Policies', r'board|polic|agenda|minutes|regulation|resolution'),
-        ('Transportation & Food', r'bus|transport|lunch|meal|menu|nutrition|food|route'),
-        ('Student Services & Enrollment', r'enroll|student|health|immuniz|medic|special ed|iep|attendance|transcript|registration|residen|transfer|handbook'),
-        ('Technology', r'technolog|device|acceptable use|chromebook|digital|software')]
-def category(d):
-    h = (d['title'] + ' ' + d['url']).lower()
-    for name, rx in CATS:
+# ---- classification --------------------------------------------------------------------------------
+# Every district file is filed under ONE topic bubble. Rules run top to bottom; first match wins.
+TOPICS = [
+    ('budget-finance',      r'budget|\bafr\b|intent to award|p-?card|cost sheet|\bwan\b|bonds|act fund|fund disb|audit|financ|levy|\bbond\b|expenditure|purchas|invoice|mileage|reimburs|\bw-?9\b|vendor|\bbids?\b|\brfp\b|property tax|valuation'),
+    ('board-policies',      r'agenda|minutes|approval of|meeting packet|committee meeting|special meeting|board (meeting|packet|of education)|\bpolic(y|ies)\b|regulation|resolution|bylaw|\bboard\b'),
+    ('human-resources',     r'benefit|wellness|eyemed|vision|pharm|clinic|hospital|indemn|hipaa|\bwex\b|cvs|urgent|immediate care|emergency room|screening|premium|eye360|cancer|\bhsa\b|insurab|supplemental pay|hourly|\bppo\b|\bsbc\b|supplemental life|marketplace|pay schedule|cobra|\bhsa\b|\bfsa\b|dental|salary|compens|\bleave\b|fmla|insurance|retire|payroll|evaluat|substitute|employ|hiring|certificated|classified|negotiat|stipend|401|403\(?b|tuition reimb|\bw-?4\b|job description|\bhr\b'),
+    ('technology',          r'technolog|device|acceptable use|chromebook|digital|software|password|helpdesk|ipad|wi-?fi|network|data privacy|cyber|one-to-one|1:1'),
+    ('activities-athletics',r'athlet|spectator|\bsports?\b|activit|booster|eligib|football|basketball|cheer|dance|\bband\b|choir|theat|\bclub|swim|golf|tennis|track|wrestl|volleyball|softball|baseball|soccer|\bnsaa\b|physical exam'),
+    ('professional-development', r'professional development|framework|icoach|\bplc\b|organizer|observation|orientation|strategic planning|smart goals|scoring matrix|vocabulary|comprehension|feedback tool|induction|\bmim\b|training|workshop|curriculum|instruction|assessment|standards|literacy|mentor|coaching|\bpd\b|learning|teaching|syllab'),
+    ('student-services',    r'supply|supplies|course description|brochure|kindergarten|high ability|summer school|early dismissal|round-?up|montessori|scholarship|career academy|early college|enroll|registration|student|health|immuniz|medic|special ed|\biep\b|\b504\b|attendance|transcript|residen|transfer|handbook|\bbus\b|transport|lunch|meal|menu|nutrition|food|counsel|safety|bully|disciplin|homeless|mckinney|\bell\b|\besl\b|family|parent|vaccin|nurse|abuse|release of'),
+    ('calendars-hours',     r'calendar|bell schedule|school hours|early out|no school|holiday'),
+]
+def norm(l): return (l['t'] + ' ' + l['u'].rsplit('/', 1)[-1]).lower().replace('_', ' ').replace('-', ' ')
+POLICY_NO = re.compile(r'^(\d{4}\.\d|[13-9]\d{3}\b|10,\d{3})')   # board policy numbers like 5470.1 or 1235 (2xxx without a dot is ambiguous with years)
+def topic_of(d):
+    if POLICY_NO.match(d['title'].strip()): return 'board-policies'
+    h = (d['title'] + ' ' + d['url'].rsplit('/', 1)[-1]).lower().replace('_', ' ').replace('-', ' ')
+    for name, rx in TOPICS:
         if re.search(rx, h): return name
-    return 'Other forms & files'
+    return 'staff-resources'
 
+SUBS = {
+ 'budget-finance': [('Budget documents', r'budget'), ('Audits & financial reports', r'audit|financ|expenditure'), ('Levy, bond & property tax', r'levy|bond|tax|valuation'),
+                    ('Purchasing, bids & vendors', r'purchas|bid|rfp|vendor|invoice|w 9'), ('Mileage & reimbursement forms', r'mileage|reimburs')],
+ 'board-policies': [('Board agendas & packets', r'agenda|packet'), ('Board minutes', r'minutes'), ('Policies & regulations', r'^\d{4}|^10 ?\d{3}|polic|regulation|bylaw'), ('Resolutions', r'resolution')],
+ 'human-resources': [('Wellness, vision & medical plans', r'wellness|vision|eyemed|pharm|clinic|hospital|indemn|hipaa|wex|cvs|urgent|immediate care|emergency room|screening|premium|eye360|cancer|hsa|insurab'), ('Benefits & insurance', r'benefit|insurance|401|403|retire'), ('Pay, salary & stipends', r'salary|compens|payroll|stipend'), ('Leave & absences', r'leave|fmla|absence'),
+                     ('Evaluation', r'evaluat'), ('Hiring & job descriptions', r'hiring|employ|job|certificated|classified|substitute'), ('Negotiated agreements', r'negotiat|agreement|contract')],
+ 'technology': [('Policies & acceptable use', r'acceptable|polic|privacy|cyber'), ('Devices & one-to-one', r'device|chromebook|ipad|one to one|1:1'), ('Accounts & passwords', r'password|account|login|helpdesk')],
+ 'activities-athletics': [('Athletics & sports forms', r'athlet|sport|eligib|physical|nsaa|football|basketball|volleyball|wrestl|swim|golf|tennis|track|soccer|softball|baseball'),
+                          ('Fine arts', r'band|choir|theat|music|dance|art'), ('Clubs & boosters', r'club|booster')],
+ 'professional-development': [('Frameworks & curriculum', r'framework|curriculum|instruction|standards|literacy|learning|teaching'), ('Coaching & observation tools', r'icoach|plc|organizer|observation|feedback|smart goals|scoring|coach'), ('Assessment', r'assess|test'), ('Training & workshops', r'training|workshop|pd|mentor|coach')],
+ 'student-services': [('School supply lists', r'suppl'), ('Programs, courses & brochures', r'course description|brochure|kindergarten|high ability|summer school|montessori|steam|career academy|early college|round up|framework'), ('Enrollment & registration', r'enroll|registration|residen|transfer|transcript'), ('Health & nursing', r'health|immuniz|medic|nurse|vaccin'),
+                      ('Special education & supports', r'special ed|iep|504|\bell\b|esl|counsel|homeless|mckinney'), ('Transportation & food', r'bus|transport|lunch|meal|menu|nutrition|food'),
+                      ('Safety & conduct', r'safety|bully|disciplin|abuse|handbook'), ('Attendance', r'attendance')],
+ 'calendars-hours': [('Printable calendars', r'calendar'), ('Hours & schedules', r'hours|schedule|early out|no school|holiday')],
+ 'staff-resources': [('Volunteers & visitors', r'volunteer|visitor|background'), ('Facility use & travel', r'facility|facilities|travel|rental|use account'), ('Ads & communications', r'\bad\b|ads|advert|color ad|bookmark|brochure|flyer|logo')],
+}
+
+def year_of(l):
+    m = re.search(r'(20[0-3]\d)', l['t']) or re.search(r'(20[0-3]\d)', l['u'])
+    return m.group(1) if m else None
+
+def listing(label, items, topic=None):
+    items = sorted(items, key=lambda x: x['t'].lower())
+    if len(items) <= 50: return items
+    if label.startswith('Policies'):                              # board policies: one folder per policy series (1000s, 2000s ...)
+        g = collections.defaultdict(list)
+        for l in items:
+            m = re.match(r'(\d)', l['t'].strip().replace(',', '')); g[(m.group(1) + '000') if m else 'Other'].append(l)
+        return [{'t': f'Policy series {k}s' if k != 'Other' else 'Other policies', 'c': g[k] if len(g[k]) <= 50 else chunk(f'Series {k}', g[k], 40)} for k in sorted(g)]
+    if topic in ('board-policies', 'budget-finance'):          # long meeting/budget lists: one folder per year, newest first, old years in an archive
+        g = collections.defaultdict(list)
+        for l in items: g[year_of(l) or 'Undated'].append(l)
+        def yf(y): return {'t': f'{label}: {y}', 'c': g[y] if len(g[y]) <= 50 else chunk(f'{label} {y}', g[y], 40)}
+        recent = [y for y in sorted(g, reverse=True) if y == 'Undated' or int(y) >= 2020]
+        old = [y for y in sorted(g, reverse=True) if y != 'Undated' and int(y) < 2020]
+        out = [yf(y) for y in recent]
+        if old: out.append({'t': f'{label}: archive ({old[-1]} to {old[0]})', 'c': [yf(y) for y in old]})
+        return out
+    return chunk(label, items, 40)
+
+def organise(topic, leaves):
+    subs, rest = [], list(leaves)
+    for name, rx in SUBS[topic]:
+        mine = [l for l in rest if re.search(rx, norm(l))]
+        if not mine: continue
+        rest = [l for l in rest if l not in mine]
+        subs.append({'t': name, 'c': listing(name, mine, topic)})
+    if rest:
+        label = 'More forms & files' if subs else 'Forms & files'
+        subs.append({'t': label, 'c': listing(label, rest, topic)})
+    return subs
+
+# ---- district files -> topic bubbles ----------------------------------------------------------------
 www_docs, seen_w = [], set()
 for sub in FILE_DIRS:
     for p in sorted(glob.glob(os.path.join(SRC, 'contexts/www', sub, '*.md'))):
@@ -167,33 +211,87 @@ for sub in FILE_DIRS:
             seen_w.add(url); www_docs.append(dict(part='www', url=url, meta=meta, body=body, title=clean_title(meta, body, p), tok=words(body[:4000])))
 for d in www_docs: df.update(set(d['tok']))
 N = len(docs) + len(www_docs)
-groups = collections.defaultdict(list)
-for d in www_docs: groups[category(d)].append(leaf('district', d, 'district'))
-district = []
-cal_w, seen_cw = [], set()
+by_topic = collections.defaultdict(list)
+for d in www_docs: by_topic[topic_of(d)].append(leaf('district', d, 'district'))
+
+def cal_leaf(c, prefix):
+    return {'t': c['title'], 'u': c['url'], 'k': cal_keywords(c) + ' ' + prefix, 'id': leaf_id(prefix + '-cal', c['url'], c['title']), 'leaf': 1}
+
+# ---- calendars: level -> school -> calendar ---------------------------------------------------------
+cal_levels = {'elementary': [], 'middle': [], 'high': []}
+seen_c = set()
+for part in sorted({c['part'] for c in cals if c['part'] != 'www'}):
+    name = school_name(part); kids = []
+    for c in cals:
+        if c['part'] == part and c['url'] not in seen_c:
+            seen_c.add(c['url']); kids.append(cal_leaf(c, name.lower() + ' ' + part))
+    if kids:
+        if len(kids) == 1: kids[0]['t'] = f'{name}: events calendar'
+        cal_levels[level(name)].append({'t': name, 'c': kids})
+dc = {}
 for c in cals:
-    if c['part'] == 'www' and c['url'] not in seen_cw:
-        seen_cw.add(c['url']); cal_w.append({'t': c['title'], 'u': c['url'], 'k': cal_keywords(c) + ' district', 'id': leaf_id('district-cal', c['url'], c['title']), 'leaf': 1})
-if cal_w: district.append({'t': 'District calendars', 'c': sorted(cal_w, key=lambda x: x['t'])})
-for name in [c[0] for c in CATS] + ['Other forms & files']:
-    if groups[name]: district.append({'t': name, 'c': chunk(name, groups[name], 40)})
+    if c['part'] == 'www' and c['url'] not in seen_c:
+        seen_c.add(c['url']); dc[c['url']] = cal_leaf(c, 'district')
+district_cals = sorted({x['t']: x for x in dc.values()}.values(), key=lambda x: x['t'])
 
-# ---- write ----------------------------------------------------------------------------------------
-os.makedirs(OUT, exist_ok=True)
-def write(fname, title, node):
+# ---- schools: level -> school -> forms ----------------------------------------------------------------
+SCHOOL_SUBS = [('Registration, fees & supplies', r'regist|enroll|fee|suppl|form|waiver|permission|consent'),
+               ('Handbooks, policies & guides', r'handbook|polic|guide|expect|procedure|manual|plan'),
+               ('Activities & athletics', r'athlet|sport|activit|club|band|choir|theat|cheer|dance|coach'),
+               ('Lunch, bus & transportation', r'lunch|menu|bus|transport|pickup|drop ?off|carpool|pick up'),
+               ('Schedules & hours', r'schedule|bell|hours|calendar|early out|conference')]
+school_levels = {'elementary': [], 'middle': [], 'high': []}
+for part in sorted({d['part'] for d in docs}):
+    name = school_name(part)
+    mine = [leaf(part, d, name.lower() + ' ' + part) for d in docs if d['part'] == part]
+    if not mine: continue
+    if len(mine) <= 15: kids = sorted(mine, key=lambda x: x['t'].lower())
+    else:
+        kids, rest = [], mine
+        for sname, rx in SCHOOL_SUBS:
+            hit = [l for l in rest if re.search(rx, norm(l))]
+            if hit:
+                rest = [l for l in rest if l not in hit]
+                kids.append({'t': sname, 'c': listing(sname, hit)})
+        if rest: kids.append({'t': 'Other forms & files', 'c': listing('Other', rest)})
+    school_levels[level(name)].append({'t': name, 'c': kids})
+
+# ---- write ----------------------------------------------------------------------------------------------
+GEN = os.path.join(OUT, 'generated'); os.makedirs(GEN, exist_ok=True)
+for f in glob.glob(os.path.join(GEN, '*.js')): os.remove(f)
+for old in ['elementary-schools', 'middle-schools', 'high-schools', 'district-forms-files']:
+    try: os.remove(os.path.join(OUT, old + '.js'))
+    except FileNotFoundError: pass
+
+def write(fname, comment, node):
     js = json.dumps(node, ensure_ascii=False, separators=(',', ':')).replace('},{', '},\n{')
-    open(os.path.join(OUT, fname + '.js'), 'w', encoding='utf8').write(
-        f'// Bubble: {title}   (GENERATED by tools/build_school_bubbles.py. Re-run the tool instead of editing by hand.)\nexport default {js};\n')
-write('elementary-schools', 'Elementary Schools', {'t': 'Elementary Schools', 'c': levels['elementary']})
-write('middle-schools', 'Middle Schools', {'t': 'Middle Schools', 'c': levels['middle']})
-write('high-schools', 'High Schools', {'t': 'High Schools', 'c': levels['high']})
-write('district-forms-files', 'District Forms & Files', {'t': 'District Forms & Files', 'c': district})
+    open(os.path.join(GEN, fname + '.js'), 'w', encoding='utf8').write(
+        f'// {comment}\n// GENERATED by tools/build_school_bubbles.py. Re-run the tool instead of editing by hand.\nexport default {js};\n')
 
-order = ORIGINAL_ORDER + GENERATED
-with open(os.path.join(OUT, 'index.js'), 'w') as f:
-    f.write('// Order here = order of the bubbles on the dashboard.\n')
-    for s in order: f.write(f"import {s.replace('-', '_')} from './{s}.js';\n")
-    f.write('\nexport const BUBBLES = [' + ', '.join(s.replace('-', '_') for s in order) + '];\nexport const BASE = \'https://www.mpsomaha.org\';\n')
+for topic in ['human-resources', 'board-policies', 'student-services', 'activities-athletics', 'technology', 'professional-development', 'staff-resources']:
+    write(topic, f'Extra district forms and files for the {topic} bubble', {'add': organise(topic, by_topic[topic])})
+cal_add = [{'t': 'Elementary School Calendars', 'c': cal_levels['elementary']}, {'t': 'Middle School Calendars', 'c': cal_levels['middle']}, {'t': 'High School Calendars', 'c': cal_levels['high']}]
+if district_cals: cal_add.append({'t': 'District calendars (incl. translations)', 'c': district_cals})
+cal_add += organise('calendars-hours', by_topic['calendars-hours'])
+write('calendars-hours', 'Extra calendars: level -> school -> calendar', {'wrap': 'District-wide hours, closings & info', 'add': cal_add})
+write('budget-finance', 'Bubble: Budget & Finance', {'t': 'Budget & Finance', 'c': organise('budget-finance', by_topic['budget-finance'])})
+write('schools', 'Bubble: Schools (level -> school -> forms)', {'t': 'Schools', 'c': [
+    {'t': 'Elementary Schools', 'c': school_levels['elementary']}, {'t': 'Middle Schools', 'c': school_levels['middle']}, {'t': 'High Schools', 'c': school_levels['high']}]})
 
-tot = lambda n: 1 if n.get('leaf') else sum(tot(c) for c in n['c'])
-print({k: (len(v), sum(tot(x) for x in v)) for k, v in levels.items()}, 'district', sum(tot(x) for x in district))
+ORIGINALS = ['calendars-hours', 'human-resources', 'board-policies', 'student-services', 'activities-athletics', 'technology', 'professional-development', 'staff-resources']
+ORDER = ['calendars-hours', 'schools', 'human-resources', 'budget-finance', 'board-policies', 'student-services', 'activities-athletics', 'technology', 'professional-development', 'staff-resources']
+v = lambda s_: s_.replace('-', '_')
+lines = ['// Order here = order of the bubbles on the dashboard.',
+         '// Hand-made bubbles live in this folder; generated additions live in ./generated/ (see tools/build_school_bubbles.py).']
+for s_ in ORIGINALS: lines += [f"import {v(s_)} from './{s_}.js';", f"import {v(s_)}_extra from './generated/{s_}.js';"]
+for s_ in ['schools', 'budget-finance']: lines.append(f"import {v(s_)} from './generated/{s_}.js';")
+lines += ['', '// Adds generated folders to a hand-made bubble. If "wrap" is set, the hand-made links are tucked into one folder first.',
+          'const merge = (orig, x) => ({ ...orig, c: x.wrap ? [{ t: x.wrap, c: orig.c }, ...x.add] : [...orig.c, ...x.add] });', '', 'export const BUBBLES = [']
+lines += [f"  merge({v(s_)}, {v(s_)}_extra)," if s_ in ORIGINALS else f"  {v(s_)}," for s_ in ORDER]
+lines += ['];', "export const BASE = 'https://www.mpsomaha.org';", '']
+open(os.path.join(OUT, 'index.js'), 'w').write('\n'.join(lines))
+
+def tot(n): return 1 if n.get('leaf') else sum(tot(c) for c in n['c'])
+print('topic file counts:', {k: len(x) for k, x in by_topic.items()})
+print('calendars:', {k: (len(x), sum(tot(i) for i in x)) for k, x in cal_levels.items()}, 'district', len(district_cals))
+print('schools:', {k: (len(x), sum(tot(i) for i in x)) for k, x in school_levels.items()})

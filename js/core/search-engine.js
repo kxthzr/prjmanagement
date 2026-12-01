@@ -10,7 +10,14 @@ export const tokens = (s) => s.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(
 // word/phrase -> set of group ids
 const GROUP_OF = new Map();
 SYNONYM_GROUPS.forEach((g, i) => g.forEach((w) => { const k = w.toLowerCase(); (GROUP_OF.get(k) || GROUP_OF.set(k, new Set()).get(k)).add(i); }));
-const groupsFor = (term) => GROUP_OF.get(term) || GROUP_OF.get(stem(term)) || new Set();
+// "payment" -> "pay", "registration" -> "regist": try a few shortened forms so word endings don't block a synonym.
+const root = (w) => w.replace(/(ments?|ations?|ation|tions?|ness|ers?|ly|ies|ing|ed|es|s)$/, '');
+const groupsFor = (term) => {
+  for (const c of [term, stem(term), root(term)]) {
+    if (c.length >= 3 && GROUP_OF.has(c)) return GROUP_OF.get(c);
+  }
+  return new Set();
+};
 
 function within1(a, b) {
   if (Math.abs(a.length - b.length) > 1) return false;

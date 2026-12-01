@@ -17,7 +17,7 @@ function show(box, { hits, blocked, answer, unavailable }, q) {
     ? `<div class="empty">${esc(blocked.message)}</div>`
     : hits.length
       ? note + hits.map(({ leaf }) => leafHtml(leaf)).join('')
-      : `<div class="empty">${unavailable ? 'AI search isn’t reachable right now, so showing normal search only.' : `Nothing in this topic matches “${esc(q)}”. Try Ask AI or a different word.`}</div>`;
+      : `<div class="empty">${unavailable ? (unavailable === 'not_configured' ? 'AI search hasn’t been switched on yet (an admin needs to add the AI key), so this is normal search only.' : 'AI search isn’t reachable right now, so this is normal search only.') : `Nothing in this topic matches “${esc(q)}”. Try Ask AI or a different word.`}</div>`;
   out.classList.remove('hide');
 }
 

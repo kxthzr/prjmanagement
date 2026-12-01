@@ -18,7 +18,7 @@ function render(q, extra = {}) {
     const { hits, blocked } = extra.hits ? { hits: extra.hits, blocked: null } : localSearch(v);
     const note = extra.answer ? `<p class="aitext">${esc(extra.answer)}</p>` : '';
     if (blocked) r.innerHTML = `<div class="empty">${esc(blocked.message)}</div>`;
-    else r.innerHTML = note + (hits.length ? hits.map(({ leaf }) => resRow(leaf)).join('') : `<div class="empty">${extra.unavailable ? 'AI search isn’t reachable right now.' : 'No exact matches. Try Ask AI below, a shorter word, or send us feedback.'}</div>`) + aiButton();
+    else r.innerHTML = note + (hits.length ? hits.map(({ leaf }) => resRow(leaf)).join('') : `<div class="empty">${extra.unavailable ? (extra.unavailable === 'not_configured' ? 'AI search hasn’t been switched on yet (an admin needs to add the AI key), so this is normal search only.' : 'AI search isn’t reachable right now, so this is normal search only.') : 'No exact matches. Try Ask AI below, a shorter word, or send us feedback.'}</div>`) + aiButton();
   }
   r.classList.remove('hide');
 }
