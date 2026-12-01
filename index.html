@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My MPS Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<section class="login" id="login">
+  <form class="lcard" onsubmit="return false">
+    <img src="assets/login-logo.jpg" alt="Millard Public Schools" alt="Millard Public Schools">
+    <h1>Staff sign in</h1><p>Test login for the demo</p>
+    <label for="u">Username</label><input id="u" autocomplete="username">
+    <label for="p">Password</label><input id="p" type="password" autocomplete="current-password">
+    <button class="go" id="go" type="submit">Sign in</button>
+    <div class="err" id="err" role="alert"></div>
+    <div class="hint">Demo staff: 123 / 123 &middot; Demo admin: admin / admin</div>
+  </form>
+</section>
+
+<div id="app" class="hide">
+  <div class="scrim hide" id="scrim"></div>
+  <header>
+    <div class="logo"><img src="assets/logo.jpg" alt="Millard Public Schools" alt="Millard Public Schools"></div>
+    <div class="hello"><b>My MPS Dashboard</b>Personalized staff resources</div>
+    <a class="btn hide" id="adminlink" href="admin.html">Admin</a>
+    <button class="btn" id="out">Sign out</button>
+  </header>
+  <main>
+    <div class="search" id="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search forms, schedules, documents…" aria-label="Search all links and resources" autocomplete="off">
+      <div class="results hide" id="res"></div>
+    </div>
+    <section class="tree">
+      <h2>Browse all resources</h2>
+      <p>Select a topic to open it, then keep opening folders to find what you need.</p>
+      <div class="tiles" id="tiles"></div>
+      <div id="panel"></div>
+    </section>
+    <div class="cols">
+      <section class="panel">
+        <h2><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Saved links</h2>
+        <div id="saved"></div>
+      </section>
+      <section class="panel">
+        <h2><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Recently used</h2>
+        <div id="recent"></div>
+      </section>
+    </div>
+    <section class="fb" id="feedback">
+      <div id="fbform">
+        <h2>How is the dashboard working for you?</h2>
+        <p>Rate your experience and tell us what to fix or add.</p>
+        <div class="stars" id="stars" role="radiogroup" aria-label="Star rating"></div>
+        <label for="cm">Your comment (required)</label>
+        <textarea id="cm" placeholder="What worked? What was hard to find?"></textarea>
+        <div class="ferr" id="ferr" role="alert"></div>
+        <button class="send" id="send">Send feedback</button>
+      </div>
+      <div class="thanks hide" id="thanks"><h3>Thanks for the feedback</h3><p id="tmsg"></p><button class="btn" id="again">Send another</button></div>
+    </section>
+  </main>
+  <button class="fab" id="fab">Feedback</button>
+</div>
+<div class="toast hide" id="toast"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

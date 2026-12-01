@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MPS Dashboard · Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<div id="denied" class="hide adm-denied"><h1>Admin access only</h1><p>Sign in with an admin account on the main page first.</p><a class="btn" href="index.html">Go to sign in</a></div>
+<div id="admin" class="hide">
+  <header>
+    <div class="logo"><img src="assets/logo.jpg" alt="Millard Public Schools"></div>
+    <div class="hello"><b>Admin dashboard</b>Usage, search and feedback</div>
+    <a class="btn" href="index.html">Back to dashboard</a>
+  </header>
+  <main>
+    <div class="adm-bar">
+      <label>Time range <select id="range"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="0">All time</option></select></label>
+      <button class="btn" id="csv">Download CSV</button>
+      <button class="btn danger" id="wipe">Clear this browser's copy</button>
+    </div>
+    <div id="source" class="source" role="status"></div>
+    <div class="stats" id="stats"></div>
+    <div class="adm-grid" id="boards"></div>
+  </main>
+</div>
+<script type="module" src="js/admin/admin.js"></script>
+</body>
+</html>
