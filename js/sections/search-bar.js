@@ -16,9 +16,10 @@ function render(q, extra = {}) {
     r.innerHTML = `<div class="chips"><b>Try a popular search</b>${CHIPS.map((c) => `<button class="chip" data-chip="${c}">${c}</button>`).join('')}</div>`;
   } else {
     const { hits, blocked } = extra.hits ? { hits: extra.hits, blocked: null } : localSearch(v);
-    const note = extra.answer ? `<p class="aitext">${esc(extra.answer)}</p>` : '';
+    const msg = { not_configured: 'AI search hasn’t been switched on yet (an admin needs to add the AI key), so this is normal search only.', busy: 'AI search is busy right now (free limit reached). Try again in a minute. Here are the normal results:', unreachable: 'AI search isn’t reachable right now, so these are normal search results.' };
+    const note = extra.answer ? `<p class="aitext">${esc(extra.answer)}</p>` : extra.unavailable && hits.length ? `<p class="aitext">${msg[extra.unavailable]}</p>` : '';
     if (blocked) r.innerHTML = `<div class="empty">${esc(blocked.message)}</div>`;
-    else r.innerHTML = note + (hits.length ? hits.map(({ leaf }) => resRow(leaf)).join('') : `<div class="empty">${extra.unavailable ? (extra.unavailable === 'not_configured' ? 'AI search hasn’t been switched on yet (an admin needs to add the AI key), so this is normal search only.' : 'AI search isn’t reachable right now, so this is normal search only.') : 'No exact matches. Try Ask AI below, a shorter word, or send us feedback.'}</div>`) + aiButton();
+    else r.innerHTML = note + (hits.length ? hits.map(({ leaf }) => resRow(leaf)).join('') : `<div class="empty">${extra.unavailable ? msg[extra.unavailable] : 'No exact matches. Try Ask AI below, a shorter word, or send us feedback.'}</div>`) + aiButton();
   }
   r.classList.remove('hide');
 }
@@ -44,7 +45,7 @@ export function initSearchBar() {
     if (ai) {
       ai.disabled = true; ai.querySelector('span').textContent = 'Thinking…';
       const r = await aiSearch(q.value, 'all');
-      if (r.hits.length || r.unavailable) render(q.value, r); else render(q.value, { answer: r.answer });
+      if (r.hits.length) render(q.value, r); else render(q.value, { answer: r.answer, unavailable: r.unavailable });
       return;
     }
     if (!e.target.closest('#search')) closeSearch();

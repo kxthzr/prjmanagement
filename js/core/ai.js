@@ -12,6 +12,7 @@ export async function askAI(query, catalog) {
       body: JSON.stringify({ query, catalog: catalog.map(({ id, t, path, k }) => ({ id, t, path, k })) }),
     });
     if (res.status === 503) return { notConfigured: true };
+    if (res.status === 429) return { busy: true };
     if (!res.ok) return null;
     const data = await res.json();
     const valid = new Set(catalog.map((c) => c.id));

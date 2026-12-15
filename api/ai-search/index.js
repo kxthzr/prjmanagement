@@ -44,8 +44,9 @@ async function callOpenAICompatible(user) {
   const r = await fetch(base + '/chat/completions', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + process.env.AI_API_KEY },
-    body: JSON.stringify({ model: process.env.AI_MODEL || 'gemini-3.8-flash', messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }], max_tokens: 400 }),
+    body: JSON.stringify({ model: process.env.AI_MODEL || 'gemini-3.8-flash', messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }], max_tokens: 4000 }),
   });
+  if (r.status === 429) { const e = new Error('AI 429 rate limited'); e.busy = true; throw e; }
   if (!r.ok) throw new Error('AI ' + r.status + ' ' + (await r.text()).slice(0, 200));
   const data = await r.json();
   return data.choices?.[0]?.message?.content || '';
@@ -66,11 +67,14 @@ module.exports = async function (context, req) {
   const user = `Request: ${query}\n\nCatalog:\n${lines}`;
   try {
     const text = (useAnthropic ? await callAnthropic(user) : useAzure ? await callAzureOpenAI(user) : await callOpenAICompatible(user)).replace(/```json|```/g, '').trim();
-    const out = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+    // If the model's reply was cut off or isn't JSON, treat it as "no AI picks" instead of an error.
+    let out = {};
+    try { out = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch { context.log.warn('AI reply was not JSON: ' + text.slice(0, 200)); }
     const valid = new Set(catalog.map((c) => c.id));
     context.res = { status: 200, body: { ids: (out.ids || []).filter((id) => valid.has(id)).slice(0, 8), answer: String(out.answer || '').slice(0, 400) } };
   } catch (e) {
     context.log.error(e.message);
+    if (e.busy) { context.res = { status: 429, body: { error: 'busy' } }; return; }
     context.res = { status: 502, body: { error: 'AI unavailable' } };
   }
 };

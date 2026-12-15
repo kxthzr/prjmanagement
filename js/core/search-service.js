@@ -35,6 +35,6 @@ export async function aiSearch(query, scope = 'all') {
   if (!catalog.length) return { hits: [], answer: '', unavailable: false };
   const r = await askAI(query.trim(), catalog);
   logEvent('search', { user: who(), term: query.trim(), scope, ai: true, results: r?.ids ? r.ids.length : 0, outcome: r?.ids ? (r.ids.length ? 'success' : 'no_result') : 'error' });
-  if (!r || r.notConfigured) return { hits: [], answer: '', unavailable: r?.notConfigured ? 'not_configured' : 'unreachable' };
+  if (!r || r.notConfigured || r.busy) return { hits: [], answer: '', unavailable: r?.notConfigured ? 'not_configured' : r?.busy ? 'busy' : 'unreachable' };
   return { hits: r.ids.map((id) => ({ leaf: LEAVES[id], score: 1 })), answer: r.answer, unavailable: false };
 }

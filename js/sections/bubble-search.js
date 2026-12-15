@@ -10,14 +10,16 @@ export const bubbleSearchHtml = (top, name) => `
     <div class="bres hide" aria-live="polite"></div>
   </div>`;
 
+const AI_MSG = { not_configured: 'AI search hasn’t been switched on yet (an admin needs to add the AI key), so this is normal search only.', busy: 'AI search is busy right now (free limit reached). Try again in a minute. Here are the normal results:', unreachable: 'AI search isn’t reachable right now, so these are normal search results.' };
+
 function show(box, { hits, blocked, answer, unavailable }, q) {
   const out = box.querySelector('.bres');
-  const note = answer ? `<p class="aitext">${esc(answer)}</p>` : '';
+  const note = answer ? `<p class="aitext">${esc(answer)}</p>` : unavailable && hits.length ? `<p class="aitext">${AI_MSG[unavailable]}</p>` : '';
   out.innerHTML = blocked
     ? `<div class="empty">${esc(blocked.message)}</div>`
     : hits.length
       ? note + hits.map(({ leaf }) => leafHtml(leaf)).join('')
-      : `<div class="empty">${unavailable ? (unavailable === 'not_configured' ? 'AI search hasn’t been switched on yet (an admin needs to add the AI key), so this is normal search only.' : 'AI search isn’t reachable right now, so this is normal search only.') : `Nothing in this topic matches “${esc(q)}”. Try Ask AI or a different word.`}</div>`;
+      : `<div class="empty">${unavailable ? AI_MSG[unavailable] : `Nothing in this topic matches “${esc(q)}”. Try Ask AI or a different word.`}</div>`;
   out.classList.remove('hide');
 }
 
@@ -42,6 +44,7 @@ export function wireBubbleSearch(root) {
     b.disabled = true; b.classList.add('busy');
     const r = await aiSearch(q, +b.dataset.bai);
     b.disabled = false; b.classList.remove('busy');
-    show(box, r.hits.length || r.unavailable ? { ...r, blocked: null } : { ...localSearch(q, +b.dataset.bai), answer: r.answer }, q);
+    const local = localSearch(q, +b.dataset.bai);
+    show(box, r.hits.length ? { ...r, blocked: null } : { ...local, answer: r.answer, unavailable: r.unavailable }, q);
   });
 }
