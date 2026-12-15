@@ -4,6 +4,9 @@
 // Turn it on with ONE of these sets of settings (Azure > your app > Environment variables):
 //   A) Anthropic:     ANTHROPIC_API_KEY            (optional ANTHROPIC_MODEL)
 //   B) Azure OpenAI:  AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_KEY, AZURE_OPENAI_DEPLOYMENT
+//   C) Free option, any OpenAI-compatible service:  AI_API_KEY  (optional AI_BASE_URL, AI_MODEL)
+//      Defaults to Google Gemini's free tier: get a key at https://aistudio.google.com/apikey
+//      Groq also works: AI_BASE_URL=https://api.groq.com/openai/v1  AI_MODEL=<a model from console.groq.com>
 const SYSTEM =
   'You help school district staff find the right resource link. You are given a catalog (id | title | path | keywords). ' +
   'Pick the links most likely to answer the staff member\'s request, best first, max 6. Think about what the person really needs ' +
@@ -36,6 +39,18 @@ async function callAzureOpenAI(user) {
   return data.choices?.[0]?.message?.content || '';
 }
 
+async function callOpenAICompatible(user) {
+  const base = (process.env.AI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '');
+  const r = await fetch(base + '/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + process.env.AI_API_KEY },
+    body: JSON.stringify({ model: process.env.AI_MODEL || 'gemini-3.8-flash', messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }], max_tokens: 400 }),
+  });
+  if (!r.ok) throw new Error('AI ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  const data = await r.json();
+  return data.choices?.[0]?.message?.content || '';
+}
+
 module.exports = async function (context, req) {
   const { query, catalog } = req.body || {};
   if (typeof query !== 'string' || !query.trim() || query.length > 300 || !Array.isArray(catalog) || catalog.length > 400) {
@@ -44,12 +59,13 @@ module.exports = async function (context, req) {
   }
   const useAnthropic = !!process.env.ANTHROPIC_API_KEY;
   const useAzure = !!(process.env.AZURE_OPENAI_ENDPOINT && process.env.AZURE_OPENAI_KEY && process.env.AZURE_OPENAI_DEPLOYMENT);
-  if (!useAnthropic && !useAzure) { context.res = { status: 503, body: { error: 'not_configured' } }; return; }
+  const useFree = !!process.env.AI_API_KEY;
+  if (!useAnthropic && !useAzure && !useFree) { context.res = { status: 503, body: { error: 'not_configured' } }; return; }
 
   const lines = catalog.map((c) => `${c.id} | ${c.t} | ${c.path} | ${String(c.k || '').slice(0, 160)}`).join('\n').slice(0, 70000);
   const user = `Request: ${query}\n\nCatalog:\n${lines}`;
   try {
-    const text = (useAnthropic ? await callAnthropic(user) : await callAzureOpenAI(user)).replace(/```json|```/g, '').trim();
+    const text = (useAnthropic ? await callAnthropic(user) : useAzure ? await callAzureOpenAI(user) : await callOpenAICompatible(user)).replace(/```json|```/g, '').trim();
     const out = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
     const valid = new Set(catalog.map((c) => c.id));
     context.res = { status: 200, body: { ids: (out.ids || []).filter((id) => valid.has(id)).slice(0, 8), answer: String(out.answer || '').slice(0, 400) } };
