@@ -1,0 +1,120 @@
+/* Main Guided Document Finder container */
+.gf-container {
+    background: #FFFFFF;
+    border: 2px solid #EBCDD5;
+    border-radius: 26px;
+    padding: 24px;
+    margin-bottom: 30px;
+    color: #3B1020;
+}
+
+/* Main heading */
+.gf-container h2 {
+    margin: 0 0 6px;
+    color: #8A1E41;
+    font-size: 24px;
+}
+
+/* Description */
+.gf-container p {
+    color: #8A5566;
+    margin: 0 0 16px;
+}
+
+/* Find Documents button */
+#gf-open {
+    background: #8A1E41;
+    color: white;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 24px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#gf-open:hover {
+    background: #6B1632;
+}
+
+/* Guided Finder panel */
+#gf-panel {
+    margin-top: 20px;
+}
+
+#gf-panel[hidden] {
+    display: none;
+}
+
+#gf-panel h3 {
+    color: #6B1632;
+    margin: 0 0 16px;
+    font-size: 20px;
+}
+
+/* Category and task buttons */
+.gf-option {
+    display: block;
+    width: 100%;
+    padding: 14px 18px;
+    margin-bottom: 10px;
+    border: 2px solid #EBCDD5;
+    border-radius: 16px;
+    background: white;
+    text-align: left;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.gf-option:hover {
+    background: #F9ECEF;
+    border-color: #8A1E41;
+}
+
+/* Document search results */
+.gf-result {
+    display: block;
+    padding: 16px;
+    margin-bottom: 10px;
+    background: #F9ECEF;
+    border: 1px solid #EBCDD5;
+    border-radius: 16px;
+    color: #6B1632;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+/* Document category and folder path */
+.gf-result small {
+    display: block;
+    margin-top: 5px;
+    color: #8A5566;
+}
+
+.gf-result:hover {
+    border-color: #8A1E41;
+    background: #F3DAE1;
+}
+
+/* Keyboard accessibility */
+.gf-option:focus-visible,
+.gf-result:focus-visible,
+#gf-open:focus-visible {
+    outline: 3px solid #8A1E41;
+    outline-offset: 3px;
+}
+
+/* Mobile device support */
+@media (max-width: 600px) {
+    .gf-container {
+        padding: 16px;
+    }
+
+    #gf-open {
+        width: 100%;
+    }
+
+    .gf-option {
+        padding: 12px 14px;
+    }
+}
