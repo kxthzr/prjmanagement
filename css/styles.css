@@ -104,3 +104,12 @@ header .btn{text-decoration:none}
 .fcard.is-open>.fhead{background:var(--sel);color:var(--sel-ink);border-radius:0}
 .fcard.is-open>.fhead small{color:#5a3a00}
 .fcard.is-open{border-color:var(--sel)}
+
+/* Ask AI loading state */
+.aiload{display:flex;align-items:center;gap:12px;margin:4px 8px 8px;padding:12px 14px;background:var(--tint);border-radius:16px;color:var(--deep);font-weight:600}
+.aiload svg{width:20px;height:20px;flex:none;stroke:var(--berry);fill:none;stroke-width:2;animation:aispin 1.4s linear infinite}
+.aiload .bar{flex:1;max-width:180px;height:6px;margin-left:auto;border-radius:3px;background:linear-gradient(90deg,var(--tint2) 0%,var(--berry) 50%,var(--tint2) 100%);background-size:200% 100%;animation:aishimmer 1.2s linear infinite}
+.btn.busy svg,.aibtn.busy svg{animation:aispin 1.4s linear infinite}
+@keyframes aispin{to{transform:rotate(360deg)}}
+@keyframes aishimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.aiload svg,.aiload .bar,.btn.busy svg,.aibtn.busy svg{animation:none}}

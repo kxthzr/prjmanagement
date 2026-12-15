@@ -1,5 +1,5 @@
 // The big search box at the top: instant local results + "Ask AI" for deeper matches.
-import { $, esc, IC } from '../core/dom.js';
+import { $, esc, IC, aiLoadingHtml } from '../core/dom.js';
 import { localSearch, aiSearch } from '../core/search-service.js';
 import { openLink } from './link-row.js';
 
@@ -43,8 +43,10 @@ export function initSearchBar() {
     if (chip) { q.value = chip.dataset.chip; q.focus(); render(q.value); localSearch(q.value, 'all', { log: true }); return; }
     const ai = e.target.closest('[data-ai]');
     if (ai) {
-      ai.disabled = true; ai.querySelector('span').textContent = 'Thinking…';
-      const r = await aiSearch(q.value, 'all');
+      ai.disabled = true; ai.classList.add('busy'); ai.querySelector('span').textContent = 'Thinking…';
+      ai.insertAdjacentHTML('beforebegin', aiLoadingHtml());
+      let r;
+      try { r = await aiSearch(q.value, 'all'); } catch { r = { hits: [], answer: '', unavailable: 'unreachable' }; }
       if (r.hits.length) render(q.value, r); else render(q.value, { answer: r.answer, unavailable: r.unavailable });
       return;
     }

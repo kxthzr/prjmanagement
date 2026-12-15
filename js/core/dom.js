@@ -20,3 +20,6 @@ export function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.add('hide'), 1900);
 }
+
+// Loading block shown while Ask AI is working.
+export const aiLoadingHtml = () => `<div class="aiload" role="status">${IC.spark}<span>Asking AI… this can take a few seconds</span><i class="bar"></i></div>`;

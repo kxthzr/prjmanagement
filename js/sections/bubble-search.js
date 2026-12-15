@@ -1,5 +1,5 @@
 // The search box INSIDE an open bubble. It only searches that bubble's links, and has its own AI button.
-import { esc, IC } from '../core/dom.js';
+import { esc, IC, aiLoadingHtml } from '../core/dom.js';
 import { localSearch, aiSearch } from '../core/search-service.js';
 import { leafHtml } from './link-row.js';
 
@@ -41,9 +41,14 @@ export function wireBubbleSearch(root) {
     const box = b.closest('.bsearch');
     const q = box.querySelector('.bq').value;
     if (!q.trim()) { box.querySelector('.bq').focus(); return; }
-    b.disabled = true; b.classList.add('busy');
-    const r = await aiSearch(q, +b.dataset.bai);
-    b.disabled = false; b.classList.remove('busy');
+    const label = b.innerHTML;
+    b.disabled = true; b.classList.add('busy'); b.innerHTML = `${IC.spark}Thinking…`;
+    const out = box.querySelector('.bres');
+    out.innerHTML = aiLoadingHtml(); out.classList.remove('hide');
+    let r;
+    try { r = await aiSearch(q, +b.dataset.bai); }
+    catch { r = { hits: [], answer: '', unavailable: 'unreachable' }; }
+    finally { b.disabled = false; b.classList.remove('busy'); b.innerHTML = label; }
     const local = localSearch(q, +b.dataset.bai);
     show(box, r.hits.length ? { ...r, blocked: null } : { ...local, answer: r.answer, unavailable: r.unavailable }, q);
   });
