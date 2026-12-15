@@ -1,5 +1,5 @@
-import { BUBBLES, BASE } from "./data/bubbles/index.js";
-import { GUIDED_TASKS } from "./data/guided-finder-data.js";
+import { BUBBLES, BASE } from "../js/data/bubbles/index.js";
+import { GUIDED_TASKS } from "./guided-finder-data.js";
 
 const documents = [];
 
